@@ -1,1 +1,3 @@
-j/d6oguuS9u5ae8xRc3Fs8/avKDI+fRYqPwrKW8EDFM=
+# Chaves publicas das atualizacoes do SOLUDESK (uma por linha): principal e reserva.
+/EBO6TVy1QLy2UsSQHfQzBO2KGb6pNXIdIoG+wNVluM=
+aNXLn0LzciszplumOnLfxn65VIgO8i0oefEQxIqm7MY=
