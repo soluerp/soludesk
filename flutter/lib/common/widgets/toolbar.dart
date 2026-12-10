@@ -637,6 +637,27 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
           actionId: kShortcutActionSendCtrlAltDel),
     );
   }
+  // SOLUDESK: sem serviço do Windows no computador atendido, o Ctrl+Alt+Del de
+  // verdade (tela de segurança) não é possível. Ctrl+Shift+Esc abre o
+  // Gerenciador de Tarefas direto.
+  if (isDefaultConn &&
+      !ffiModel.viewOnly &&
+      ffiModel.keyboard &&
+      pi.platform == kPeerPlatformWindows) {
+    v.add(
+      TTextMenu(
+          child: Text('Gerenciador de Tarefas (Ctrl+Shift+Esc)'),
+          onPressed: () => bind.sessionInputKey(
+              sessionId: sessionId,
+              name: 'VK_ESCAPE',
+              down: false,
+              press: true,
+              alt: false,
+              ctrl: true,
+              shift: true,
+              command: false)),
+    );
+  }
   // restart
   if (isDefaultConn &&
       perms['restart'] != false &&
