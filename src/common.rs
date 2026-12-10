@@ -1227,6 +1227,14 @@ pub fn get_custom_rendezvous_server(custom: String) -> String {
 
 #[inline]
 pub fn get_api_server(api: String, custom: String) -> String {
+    // SOLUDESK: o servidor é o RustDesk Server OSS, que não tem a API HTTP da
+    // porta 21114 (só existe no Server Pro). Sem isto o app tenta heartbeat,
+    // sysinfo e auditoria nessa porta o dia todo, espera o tempo limite e
+    // repete pelo canal TCP do servidor de ID, ocupando a ligação das sessões.
+    let _ = (&api, &custom);
+    if true {
+        return "".to_owned();
+    }
     if Config::no_register_device() {
         return "".to_owned();
     }
