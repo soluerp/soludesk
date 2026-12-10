@@ -91,13 +91,27 @@ pub fn start_update_checker() {
     });
 }
 
-fn public_key() -> ResultType<sign::PublicKey> {
-    let raw = crate::common::decode64(PUBLIC_KEY_B64.trim())
-        .map_err(|e| anyhow!("chave pública de atualização inválida: {}", e))?;
-    let raw: [u8; 32] = raw
-        .try_into()
-        .map_err(|_| anyhow!("chave pública de atualização inválida"))?;
-    Ok(sign::PublicKey(raw))
+/// Chaves públicas aceitas, uma por linha (principal e reserva). Qualquer uma
+/// delas que confira a assinatura vale; a reserva existe para não perder o
+/// acesso às atualizações se a principal (ou a senha dela) se perder.
+fn public_keys() -> ResultType<Vec<sign::PublicKey>> {
+    let mut keys = Vec::new();
+    for line in PUBLIC_KEY_B64.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let raw = crate::common::decode64(line)
+            .map_err(|e| anyhow!("chave pública de atualização inválida: {}", e))?;
+        let raw: [u8; 32] = raw
+            .try_into()
+            .map_err(|_| anyhow!("chave pública de atualização inválida"))?;
+        keys.push(sign::PublicKey(raw));
+    }
+    if keys.is_empty() {
+        bail!("nenhuma chave pública de atualização embutida");
+    }
+    Ok(keys)
 }
 
 fn http_get(url: &str, limit: u64) -> ResultType<Vec<u8>> {
@@ -130,7 +144,7 @@ fn check_for_update() -> ResultType<Option<Manifest>> {
     // Formato combinado do libsodium: assinatura Ed25519 (64 bytes) + mensagem.
     let mut signed = sig_raw;
     signed.extend_from_slice(&manifest_bytes);
-    if sign::verify(&signed, &public_key()?).is_err() {
+    if !public_keys()?.iter().any(|k| sign::verify(&signed, k).is_ok()) {
         bail!("assinatura do manifesto de atualização não confere; ignorado");
     }
     let m: Manifest = serde_json::from_slice(&manifest_bytes)?;
