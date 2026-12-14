@@ -268,13 +268,12 @@ impl Encoder {
             .unwrap_or((PreferCodec::Auto.into(), 0));
         let preference = most_frequent.enum_value_or(PreferCodec::Auto);
 
-        // auto: h265 > h264 > av1/vp9/vp8
-        let av1_test = Config::get_option(base::config::keys::OPTION_AV1_TEST) != "N";
-        let mut auto_codec = if av1_useable && av1_test {
-            CodecFormat::AV1
-        } else {
-            CodecFormat::VP9
-        };
+        // auto: h265 > h264 > vp9/vp8
+        // SOLUDESK: o AV1 por software (aom) passa no teste rápido de alguns PCs,
+        // mas numa sessão real em 1080p fica lento e atrasa a imagem. No modo
+        // automático usa VP9; o AV1 continua disponível se o técnico escolher.
+        let _ = av1_useable;
+        let mut auto_codec = CodecFormat::VP9;
         if h264_useable {
             auto_codec = CodecFormat::H264;
         }
