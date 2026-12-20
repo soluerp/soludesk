@@ -67,6 +67,12 @@ pub fn core_main() -> Option<CoreMainAction> {
     let mut soludesk_setup_admin = false;
     #[cfg(windows)]
     let mut soludesk_from_task = false;
+    #[cfg(windows)]
+    let mut soludesk_service_install = false;
+    #[cfg(windows)]
+    let mut soludesk_service_uninstall = false;
+    #[cfg(windows)]
+    let mut soludesk_wait_pid: Option<u32> = None;
     for arg in std::env::args() {
         if i == 0 {
             arg_exe = arg;
@@ -106,6 +112,16 @@ pub fn core_main() -> Option<CoreMainAction> {
                 {
                     soludesk_setup_admin = true;
                 }
+            } else if arg == "--soludesk-service-install" {
+                #[cfg(windows)]
+                {
+                    soludesk_service_install = true;
+                }
+            } else if arg == "--soludesk-service-uninstall" {
+                #[cfg(windows)]
+                {
+                    soludesk_service_uninstall = true;
+                }
             } else if arg == "--soludesk-from-task" {
                 #[cfg(windows)]
                 {
@@ -120,6 +136,7 @@ pub fn core_main() -> Option<CoreMainAction> {
                         .strip_prefix(crate::platform::windows::WAIT_PID_ARG)
                         .and_then(|v| v.parse::<u32>().ok())
                     {
+                        soludesk_wait_pid = Some(pid);
                         crate::platform::windows::wait_for_previous_instance(pid);
                     }
                 }
@@ -128,6 +145,31 @@ pub fn core_main() -> Option<CoreMainAction> {
             }
         }
         i += 1;
+    }
+    #[cfg(windows)]
+    if soludesk_service_install {
+        // Processo elevado pelo UAC: instala ou atualiza a versão com serviço.
+        hbb_common::init_log(false, "install");
+        if let Err(e) = crate::platform::windows::do_service_install(soludesk_wait_pid) {
+            log::error!("Instalação com serviço falhou: {}", e);
+            crate::platform::message_box(&format!(
+                "Não foi possível instalar o SOLUDESK com serviço.\n\n{}",
+                e
+            ));
+        }
+        return None;
+    }
+    #[cfg(windows)]
+    if soludesk_service_uninstall {
+        hbb_common::init_log(false, "uninstall");
+        if let Err(e) = crate::platform::windows::do_service_uninstall() {
+            log::error!("Desinstalação do serviço falhou: {}", e);
+            crate::platform::message_box(&format!(
+                "Não foi possível desinstalar o SOLUDESK.\n\n{}",
+                e
+            ));
+        }
+        return None;
     }
     #[cfg(windows)]
     if let Some(old_pid) = soludesk_update_from {

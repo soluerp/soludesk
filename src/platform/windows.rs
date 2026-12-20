@@ -103,6 +103,12 @@ mod installer_shell;
 mod verified_update;
 mod msi_registry;
 mod soludesk_admin;
+mod soludesk_service;
+pub use soludesk_service::{
+    do_service_install, do_service_uninstall, import_pending_config, is_running_from_service_install,
+    is_service_install, request_service_install, request_service_uninstall, SERVICE_INSTALL_ARG,
+    SERVICE_UNINSTALL_ARG,
+};
 mod soludesk_update;
 pub use soludesk_admin::{
     admin_task_enabled, create_admin_task, ensure_admin_task_current, handle_task_start,
@@ -153,7 +159,7 @@ const HKLM_PREFIX: &str = "HKEY_LOCAL_MACHINE\\";
 
 /// Versão do SOLUDESK mostrada em "Aplicativos instalados". A versão do protocolo
 /// (crate::VERSION, herdada do RustDesk) continua a mesma para manter a compatibilidade.
-pub const SOLUDESK_VERSION: &str = "1.2.2";
+pub const SOLUDESK_VERSION: &str = "1.3.0";
 
 pub fn get_focused_display(displays: Vec<DisplayInfo>) -> Option<usize> {
     unsafe {
@@ -712,6 +718,9 @@ async fn run_service(_arguments: Vec<OsString>) -> ResultType<()> {
 
     // Tell the system that the service is running now
     status_handle.set_service_status(next_status)?;
+
+    // SOLUDESK: ID e senha deixados pela instalação, gravados no perfil do serviço.
+    soludesk_service::import_pending_config();
 
     let mut session_id = unsafe { get_current_session(share_rdp()) };
     log::info!("session id {}", session_id);

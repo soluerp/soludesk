@@ -69,6 +69,8 @@ class _InstallPageBodyState extends State<_InstallPageBody>
   final RxBool desktopicon = true.obs;
   final RxBool printer = false.obs;
   final RxBool startup = false.obs;
+  // SOLUDESK: com serviço do Windows, funciona antes do login (pede administrador).
+  final RxBool service = true.obs;
   final RxBool showProgress = false.obs;
   final RxBool btnEnabled = true.obs;
   final RxBool cancelEnabled = true.obs;
@@ -185,13 +187,28 @@ class _InstallPageBodyState extends State<_InstallPageBody>
                   .marginOnly(bottom: 7),
               Option(desktopicon, label: 'Create desktop icon')
                   .marginOnly(bottom: 7),
-              Option(startup,
+              Option(service,
                       label:
-                          'Abrir o SOLUDESK ao entrar no Windows (para acesso com senha permanente)')
+                          'Funcionar antes do login do Windows (instala serviço; pede administrador)')
                   .marginOnly(bottom: 7),
-              Text('Instalação só para este usuário: não pede administrador e não instala serviço.',
-                      style: TextStyle(fontSize: 12, color: Colors.grey))
-                  .marginOnly(bottom: 7),
+              Obx(() => service.value
+                  ? Text(
+                          'O SOLUDESK fica em Arquivos de Programas e atende mesmo com o computador na tela de login ou depois de reiniciar. O Windows vai pedir uma confirmação.',
+                          style: TextStyle(fontSize: 12, color: Colors.grey))
+                      .marginOnly(bottom: 7)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Option(startup,
+                                label:
+                                    'Abrir o SOLUDESK ao entrar no Windows (para acesso com senha permanente)')
+                            .marginOnly(bottom: 7),
+                        Text('Instalação só para este usuário: não instala serviço e só funciona depois que alguém entra no Windows.',
+                                style: TextStyle(
+                                    fontSize: 12, color: Colors.grey))
+                            .marginOnly(bottom: 7),
+                      ],
+                    )),
               Container(
                   padding: EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -287,6 +304,15 @@ class _InstallPageBodyState extends State<_InstallPageBody>
       if (startmenu.value) args += ' startmenu';
       if (desktopicon.value) args += ' desktopicon';
       if (startup.value) args += ' startup';
+      if (service.value) {
+        // Se o UAC for recusado, o app instala só para o usuário com estas opções.
+        bind.mainSetCommon(
+            key: 'soludesk-service-install', value: '$args startup'.trim());
+        btnEnabled.value = true;
+        cancelEnabled.value = true;
+        showProgress.value = false;
+        return;
+      }
       bind.installInstallMe(options: args, path: controller.text);
     }
 

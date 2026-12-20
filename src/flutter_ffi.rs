@@ -2712,6 +2712,12 @@ pub fn main_get_common(key: String) -> String {
         #[cfg(not(target_os = "windows"))]
         return "{}".to_owned();
     }
+    if key == "soludesk-service-installed" {
+        #[cfg(target_os = "windows")]
+        return crate::platform::windows::is_running_from_service_install().to_string();
+        #[cfg(not(target_os = "windows"))]
+        return false.to_string();
+    }
     if key == "soludesk-installed" {
         #[cfg(target_os = "windows")]
         return crate::platform::windows::is_running_from_user_install().to_string();
@@ -2843,6 +2849,37 @@ pub fn main_set_common(_key: String, _value: String) {
     #[cfg(target_os = "windows")]
     if _key == "soludesk-update-check" {
         crate::platform::windows::start_update_checker();
+        return;
+    }
+    #[cfg(target_os = "windows")]
+    if _key == "soludesk-service-install" {
+        // Instalar (ou passar a usar) a versão com serviço. Se o UAC for
+        // recusado, instala só para o usuário com as opções da tela.
+        let options = _value.clone();
+        std::thread::spawn(move || {
+            match crate::platform::windows::request_service_install() {
+                Ok(true) => std::process::exit(0),
+                Ok(false) => {
+                    log::info!("Instalação com serviço cancelada no UAC");
+                    if !options.is_empty() {
+                        match crate::platform::windows::user_install(&options) {
+                            Ok(exe) => {
+                                std::process::Command::new(&exe).spawn().ok();
+                                std::process::exit(0);
+                            }
+                            Err(e) => crate::platform::message_box(&format!(
+                                "Não foi possível instalar o SOLUDESK:\n{}",
+                                e
+                            )),
+                        }
+                    }
+                }
+                Err(e) => crate::platform::message_box(&format!(
+                    "Não foi possível instalar o SOLUDESK com serviço.\n\n{}",
+                    e
+                )),
+            }
+        });
         return;
     }
     #[cfg(target_os = "windows")]

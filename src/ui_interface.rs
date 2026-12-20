@@ -167,6 +167,25 @@ pub fn install_me_full(_options: String, _path: String, _silent: bool, _debug: b
 
 #[inline]
 pub fn uninstall_me() {
+    // SOLUDESK com serviço: remove pela API do Windows num processo elevado (UAC).
+    #[cfg(windows)]
+    if crate::platform::windows::is_running_from_service_install() {
+        std::thread::spawn(move || {
+            let res = if crate::platform::windows::is_current_process_elevated() {
+                crate::platform::windows::do_service_uninstall()
+            } else {
+                crate::platform::windows::request_service_uninstall().map(|_| ())
+            };
+            if let Err(err) = res {
+                log::error!("Uninstallation failed: {err:#}");
+                crate::platform::windows::message_box(&format!(
+                    "Não foi possível desinstalar o SOLUDESK:\n{err:#}!"
+                ));
+            }
+            std::process::exit(0);
+        });
+        return;
+    }
     #[cfg(windows)]
     if crate::platform::windows::is_running_from_user_install()
         || (crate::platform::windows::is_user_installed() && !crate::platform::is_installed())

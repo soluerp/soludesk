@@ -64,7 +64,7 @@ static DOWNLOADING: AtomicBool = AtomicBool::new(false);
 /// Estado para a tela (JSON).
 pub fn update_state_json() -> String {
     let mut s = STATE.lock().unwrap().clone();
-    s.installed = is_running_from_user_install();
+    s.installed = is_running_from_user_install() || super::is_running_from_service_install();
     serde_json::to_string(&s).unwrap_or_default()
 }
 
@@ -205,7 +205,24 @@ fn download_and_apply() -> ResultType<()> {
     }
     let file_name = format!("SOLUDESK-{}.exe", m.version);
     let pid = std::process::id();
-    if is_running_from_user_install() {
+    if super::is_running_from_service_install() {
+        // Versão com serviço (Arquivos de Programas): o Windows pede a
+        // confirmação de administrador para trocar os arquivos e o serviço.
+        let dir = std::env::temp_dir().join("SOLUDESK-atualizacao");
+        std::fs::create_dir_all(&dir)?;
+        let exe = dir.join(&file_name);
+        std::fs::write(&exe, &data)?;
+        log::info!("Atualizando SOLUDESK com serviço para {}", m.version);
+        let arg = format!(
+            "{} {}{}",
+            super::SERVICE_INSTALL_ARG,
+            super::WAIT_PID_ARG,
+            pid
+        );
+        if !super::run_uac(&exe.to_string_lossy(), &arg)? {
+            bail!("atualização cancelada na confirmação do Windows");
+        }
+    } else if is_running_from_user_install() {
         let dir = std::env::temp_dir().join("SOLUDESK-atualizacao");
         std::fs::create_dir_all(&dir)?;
         let exe = dir.join(&file_name);

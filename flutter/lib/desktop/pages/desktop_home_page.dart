@@ -158,7 +158,14 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
       if (!isOutgoingOnly && !isIncomingOnly) buildStatusPill(),
-      if (isWindows && !isOutgoingOnly) buildAdminAccess(),
+      if (isWindows &&
+          !isOutgoingOnly &&
+          bind.mainGetCommonSync(key: 'soludesk-service-installed') != 'true')
+        buildAdminAccess(),
+      if (isWindows &&
+          !isOutgoingOnly &&
+          bind.mainGetCommonSync(key: 'soludesk-installed') == 'true')
+        buildServiceUpgrade(),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -590,6 +597,78 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         ),
       ),
     );
+  }
+
+  /// SOLUDESK instalado só para o usuário: botão para passar à versão com
+  /// serviço, que funciona antes do login do Windows.
+  Widget buildServiceUpgrade() {
+    return Padding(
+      padding: const EdgeInsets.only(left: 18, right: 14, bottom: 12),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: _confirmServiceInstall,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border.all(color: _statusBorder),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: const [
+                Icon(Icons.power_settings_new_rounded,
+                    size: 18, color: _brandAqua),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Funcionar antes do login do Windows',
+                    style: TextStyle(fontSize: 12, color: _sidebarText),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _confirmServiceInstall() {
+    final hasSession = gFFI.serverModel.clients.isNotEmpty;
+    gFFI.dialogManager.show((setState, close, context) {
+      submit() {
+        close();
+        bind.mainSetCommon(key: 'soludesk-service-install', value: '');
+      }
+
+      return CustomAlertDialog(
+        title: const Text('Funcionar antes do login do Windows'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+                'O SOLUDESK passa a ser instalado com um serviço do Windows, em Arquivos de Programas. Assim o técnico consegue acessar mesmo com o computador na tela de login ou logo depois de reiniciar, e também mexer em telas de administrador.'),
+            const SizedBox(height: 8),
+            const Text(
+                'O Windows vai pedir uma confirmação de administrador. ID, senha e configurações continuam os mesmos.'),
+            if (hasSession) ...[
+              const SizedBox(height: 8),
+              const Text(
+                  'A conexão atual será encerrada. O técnico precisará conectar de novo.',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ],
+        ),
+        actions: [
+          dialogButton('Cancel', onPressed: close, isOutline: true),
+          dialogButton('Continuar', onPressed: submit),
+        ],
+        onSubmit: submit,
+        onCancel: close,
+      );
+    });
   }
 
   void _confirmRestartElevated() {
